@@ -10,6 +10,7 @@
 #include <sys/socket.h>
 #include <sys/ioctl.h>
 #include <cstring>
+#include <cerrno>
 #include <unistd.h>
 #include <vector>
 #include <sys/time.h>
@@ -571,6 +572,16 @@ void ReadCANData(const std::string &interfaceName)
     int nbytes = read(CAN_Socket, &frame, sizeof(struct can_frame));
     if (nbytes < 0)
     {
+      // can0 is briefly taken down while motor_node (re)configures it at startup
+      // (ip link set can0 down/up). Treat a transient down/interrupted interface
+      // as "wait for it to come back up" instead of reporting a false failure --
+      // otherwise this races the launch and prints "Read error: Network is down"
+      // for an interface that is actually fine.
+      if (errno == ENETDOWN || errno == ENODEV || errno == EINTR || errno == EAGAIN)
+      {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        continue;
+      }
       perror("Read error");
       break;
     }
