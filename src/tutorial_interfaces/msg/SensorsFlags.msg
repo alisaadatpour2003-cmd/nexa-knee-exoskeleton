@@ -1,0 +1,12 @@
+bool gyro_flag0
+bool gyro_flag1
+bool gyro_flag2
+bool acc_flag0
+bool acc_flag1
+bool acc_flag2
+bool enc_flag0
+bool enc_flag1
+bool motor_flag0
+bool motor_flag1
+bool fsr_flag0
+bool fsr_flag1
