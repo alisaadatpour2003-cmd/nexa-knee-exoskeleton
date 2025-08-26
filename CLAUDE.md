@@ -155,6 +155,16 @@ they won't be generated.
   the read loop can stall / the enable handshake can hang). The standalone
   `drive_motor.py` in the Pi home dir first exposed this and uses the same
   dual-id `CAN_RAW_FILTER`.
+- **Clean shutdown / Ctrl-C.** The C++ nodes read CAN with a **blocking**
+  `read()`, and rclcpp masks SIGINT in the executor thread — so a plain blocking
+  read makes the node ignore Ctrl-C (and `ros2 launch` / `make run` then hangs).
+  `motor_node` and `canread_node` avoid this by: setting `SO_RCVTIMEO` (100 ms)
+  on the CAN socket, calling `rclcpp::init()` **before** their CAN handshake/bias
+  loops, and gating every read loop (and `rclcpp::spin()`) on `rclcpp::ok()`.
+  Keep that pattern for any new blocking CAN loop. Note `canread_node` also
+  blocks its collect loop until all sensor flags are seen, so it only shuts down
+  cleanly once it has reached `spin` (i.e. all sensors, including both motors,
+  were streaming at least once).
 - Dates in script comments use the Persian (Jalali) calendar, e.g. `1404/03/14`.
 - Patient recordings and the SQLite DB in `src/my_cpp_py_pkg/records/` contain
   personal health data and are git-ignored by default.
