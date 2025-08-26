@@ -91,7 +91,9 @@ ros2 launch nexa_robot_bringup nexa_app.launch.py
   decodes by CAN ID, removes a startup bias (1500-sample average), publishes the
   full sensor bundle on **`CANdata`** every 5 ms. Decoded CAN IDs:
   - `1092` right hip encoder, `1093` left hip encoder
-  - `0` motor feedback (motor id in `data[0]`: 1=right, 2=left)
+  - motor feedback: the **older-firmware** motor replies on CAN id `0x000`, the
+    **newer-firmware** motor replies on its **own** id (`0x001`/`0x002`).
+    `data[0]` always holds the true motor id (1=right, 2=left) and disambiguates.
   - `5` right thigh IMU, `4` left thigh IMU, `0x448` trunk/back IMU
   - `644` foot FSRs
 - **`src/motor_node.cpp`** → executable `motor_executable`. Subscribes
@@ -141,6 +143,15 @@ they won't be generated.
 - `motor_node.cpp`'s inter-command `sleep_for` is a tuned real-time knob (comment
   in the file: ~900 µs with FSR logging, ~1350 µs without, targeting ~240 Hz).
   Treat timing changes there as hardware-affecting.
+- **Mixed motor firmware / CAN reply ids.** The two knee motors run different
+  firmware: one answers on CAN id `0x000`, the other on its own id
+  (`0x001`/`0x002`). Both `CANread_node.cpp` and `motor_node.cpp` accept a reply
+  on `0x000` **or** on the motor's own id and use `data[0]` (the true motor id)
+  to route it — do **not** narrow these filters back to `can_id == 0` only, or
+  the newer-firmware motor's feedback is lost (its `motor_flag` never sets and
+  the read loop can stall / the enable handshake can hang). The standalone
+  `drive_motor.py` in the Pi home dir first exposed this and uses the same
+  dual-id `CAN_RAW_FILTER`.
 - Dates in script comments use the Persian (Jalali) calendar, e.g. `1404/03/14`.
 - Patient recordings and the SQLite DB in `src/my_cpp_py_pkg/records/` contain
   personal health data and are git-ignored by default.

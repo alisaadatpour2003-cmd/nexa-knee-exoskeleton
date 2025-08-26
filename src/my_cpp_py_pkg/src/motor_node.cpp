@@ -151,7 +151,10 @@ void enable_motor(int motor_id)
         }
         if (bytes_read > 0)
         {
-            if (received_frame.can_id == 0)
+            // Older-fw motor answers on CAN id 0x000; newer-fw motor answers on its
+            // own id. data[0] carries the true motor id and confirms the reply.
+            if (received_frame.can_id == 0 ||
+                (received_frame.can_id == (canid_t)motor_id && received_frame.data[0] == motor_id))
             { // if is motor CAN responce
                 std::cout << "Motor  " << motor_id << "  is enabled" << endl;
                 std::cout << "Motor CAN message ID: " << received_frame.can_id << endl;
@@ -194,7 +197,10 @@ void motor_zeropose(int motor_id)
         }
         if (bytes_read > 0)
         {
-            if (received_frame.can_id == 0)
+            // Older-fw motor answers on CAN id 0x000; newer-fw motor answers on its
+            // own id. data[0] carries the true motor id and confirms the reply.
+            if (received_frame.can_id == 0 ||
+                (received_frame.can_id == (canid_t)motor_id && received_frame.data[0] == motor_id))
             { // if is motor CAN responce
                 std::cout << "Motor CAN message ID: " << received_frame.can_id << " Data: ";
                 for (int i = 0; i < received_frame.can_dlc; i++)
@@ -237,7 +243,10 @@ void motor_disable(int motor_id)
         }
         if (bytes_read > 0)
         {
-            if (received_frame.can_id == 0)
+            // Older-fw motor answers on CAN id 0x000; newer-fw motor answers on its
+            // own id. data[0] carries the true motor id and confirms the reply.
+            if (received_frame.can_id == 0 ||
+                (received_frame.can_id == (canid_t)motor_id && received_frame.data[0] == motor_id))
             { // if is motor CAN responce
                 std::cout << "Motor CAN message ID: " << received_frame.can_id << " Data: ";
                 for (int i = 0; i < received_frame.can_dlc; i++)

@@ -139,10 +139,15 @@ void decodeSensorData(const can_frame &frame)
 
   // cout << "enc1: " << enc1 * -0.0861  << "enc2: " << enc2 * 0.0912 << endl;
   /////////////////motor decode////////////////////////////////////////////////////
-  if (frame.can_id == 0)
+  // Motor feedback: an older-firmware motor answers on CAN id 0x000, while a
+  // newer-firmware motor answers on its OWN id (0x001 / 0x002). data[0] always
+  // carries the true motor id, so it disambiguates the reply -- and rejects our
+  // own command frames looped back on ids 1/2 (whose data[0] is a packed
+  // position byte, never 1 or 2 while commanding p_des = 0).
+  if (frame.can_id == 0 || frame.can_id == 1 || frame.can_id == 2)
   {
     decodeMotorFrame(frame.data, decoded_response);
-    if (decoded_response[0] == 1)
+    if (decoded_response[0] == 1 && (frame.can_id == 0 || frame.can_id == 1))
     {
       mp1 = decoded_response[1];
       mv1 = decoded_response[2];
@@ -150,7 +155,7 @@ void decodeSensorData(const can_frame &frame)
       motor_flag[0] = 1;
       right_motor_frequency = right_motor_frequency + 1;
     }
-    else if (decoded_response[0] == 2)
+    else if (decoded_response[0] == 2 && (frame.can_id == 0 || frame.can_id == 2))
     {
       mp2 = decoded_response[1];
       mv2 = decoded_response[2];
