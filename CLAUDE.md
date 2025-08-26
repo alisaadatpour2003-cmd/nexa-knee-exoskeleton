@@ -47,8 +47,11 @@ ros2 launch nexa_robot_bringup nexa_app.launch.py
   currently starts: `motor_executable`, `canread_executable`,
   `Control_node_web.py`, `LMR_node_flag.py`. The websocket and data-gather
   nodes are commented out there and are started separately when needed.
-- `motor_node` runs `sudo ip link set can0 up type can bitrate 1000000` at
-  startup, so it needs passwordless sudo for `ip` on the Pi. CAN bitrate = 1 Mbps.
+- `can0` is brought up **at boot** on the Pi (1 Mbps). `motor_node` only brings
+  it up if it finds it **down** (needs passwordless sudo for `ip`); it never
+  takes a healthy interface down. Do not reintroduce an `ip link set can0 down`
+  at startup — that flaps the bus, races `canread_node` ("Network is down"), and
+  can leave `can0` down if the process is interrupted mid-init.
 - **No hardware?** Use `sensors_read_simulator.py` to replay a recorded CSV onto
   the `CANdata` topic instead of `canread_executable`.
 

@@ -29,28 +29,34 @@ int motor_ids[2] = {0x1, 0x2};
 /// @param
 void CAN_initialization(void)
 {
-    const char *command = "sudo ip link set can0 down";
-    int exitCode = std::system(command);
-
-    if (exitCode == 0)
+    // can0 is normally brought up at boot (1 Mbps). Only (re)configure it if it
+    // is actually DOWN -- never take a healthy interface down. The previous code
+    // ran `ip link set can0 down` then `up` on every start, which flapped the
+    // bus: it raced canread_node (spurious "Network is down") and, if the
+    // process was interrupted between the two commands, left can0 down entirely.
+    struct ifreq probe_ifr;
+    std::strcpy(probe_ifr.ifr_name, "can0");
+    int probe_sock = socket(PF_CAN, SOCK_RAW, CAN_RAW);
+    bool can_up = false;
+    if (probe_sock != -1)
     {
-        std::cout << "Command executed successfully." << std::endl;
+        if (ioctl(probe_sock, SIOCGIFFLAGS, &probe_ifr) == 0)
+            can_up = (probe_ifr.ifr_flags & IFF_UP) != 0;
+        close(probe_sock);
+    }
+
+    if (can_up)
+    {
+        std::cout << "can0 already up -- leaving it as is." << std::endl;
     }
     else
     {
-        std::cerr << "Command failed with exit code " << exitCode << std::endl;
-    }
-
-    command = "sudo ip link set can0 up type can bitrate 1000000";
-    exitCode = std::system(command);
-
-    if (exitCode == 0)
-    {
-        std::cout << "Command executed successfully." << std::endl;
-    }
-    else
-    {
-        std::cerr << "Command failed with exit code " << exitCode << std::endl;
+        std::cout << "can0 is down -- bringing it up at 1 Mbps..." << std::endl;
+        int exitCode = std::system("sudo ip link set can0 up type can bitrate 1000000");
+        if (exitCode == 0)
+            std::cout << "can0 brought up." << std::endl;
+        else
+            std::cerr << "Failed to bring can0 up (exit code " << exitCode << ")" << std::endl;
     }
     ///////////////////////////
     CAN_Socket = socket(PF_CAN, SOCK_RAW, CAN_RAW);
