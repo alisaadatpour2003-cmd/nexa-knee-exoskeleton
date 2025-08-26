@@ -1,6 +1,7 @@
 #include <memory>
 #include <iostream>
 #include <cstring>
+#include <cerrno>
 #include <cmath>
 #include <unistd.h>
 #include <net/if.h>
@@ -78,6 +79,13 @@ void CAN_initialization(void)
         perror("Bind error");
         close(CAN_Socket);
     }
+    // 100 ms read timeout so the enable/zero/disable reply loops stay responsive
+    // to Ctrl-C (rclcpp masks SIGINT in this thread; without a timeout a read()
+    // waiting for a motor reply that never comes would block forever).
+    struct timeval rcv_timeout;
+    rcv_timeout.tv_sec = 0;
+    rcv_timeout.tv_usec = 100000;
+    setsockopt(CAN_Socket, SOL_SOCKET, SO_RCVTIMEO, &rcv_timeout, sizeof(rcv_timeout));
     std::cout << "CAN Bus Initiallized..." << endl;
 }
 
@@ -147,13 +155,17 @@ void enable_motor(int motor_id)
     {
         perror("Write error");
     }
-    while (true)
+    while (rclcpp::ok())
     {
         struct can_frame received_frame;
         int bytes_read = read(CAN_Socket, &received_frame, sizeof(struct can_frame));
-        if (bytes_read == -1)
+        if (bytes_read < 0)
         {
-            perror("Read error");
+            // SO_RCVTIMEO expiry (EAGAIN) lands here: re-check rclcpp::ok() so the
+            // loop exits on Ctrl-C instead of waiting forever for a motor reply.
+            if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
+                perror("Read error");
+            continue;
         }
         if (bytes_read > 0)
         {
@@ -193,13 +205,17 @@ void motor_zeropose(int motor_id)
     {
         perror("Write error");
     }
-    while (true)
+    while (rclcpp::ok())
     {
         struct can_frame received_frame;
         int bytes_read = read(CAN_Socket, &received_frame, sizeof(struct can_frame));
-        if (bytes_read == -1)
+        if (bytes_read < 0)
         {
-            perror("Read error");
+            // SO_RCVTIMEO expiry (EAGAIN) lands here: re-check rclcpp::ok() so the
+            // loop exits on Ctrl-C instead of waiting forever for a motor reply.
+            if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
+                perror("Read error");
+            continue;
         }
         if (bytes_read > 0)
         {
@@ -239,13 +255,17 @@ void motor_disable(int motor_id)
     {
         perror("Write error");
     }
-    while (true)
+    while (rclcpp::ok())
     {
         struct can_frame received_frame;
         int bytes_read = read(CAN_Socket, &received_frame, sizeof(struct can_frame));
-        if (bytes_read == -1)
+        if (bytes_read < 0)
         {
-            perror("Read error");
+            // SO_RCVTIMEO expiry (EAGAIN) lands here: re-check rclcpp::ok() so the
+            // loop exits on Ctrl-C instead of waiting forever for a motor reply.
+            if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
+                perror("Read error");
+            continue;
         }
         if (bytes_read > 0)
         {
@@ -335,6 +355,8 @@ private:
 
 int main(int argc, char *argv[])
 {
+    rclcpp::init(argc, argv);   // init first so the CAN handshake loops below can
+                                // observe rclcpp::ok() and bail out on Ctrl-C.
     CAN_initialization();
     ////////////////////////////////////////////////////////////////////////////////
     enable_motor(motor_ids[0]);
@@ -343,8 +365,8 @@ int main(int argc, char *argv[])
     motor_zeropose(motor_ids[0]);
     motor_zeropose(motor_ids[1]);
     ///////////////////////////////////ROS run/////////////////////////////////////////
-    rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_shared<MinimalSubscriber>());
+    if (rclcpp::ok())
+        rclcpp::spin(std::make_shared<MinimalSubscriber>());
     //////////////////////////////////////////////////////////////////////////////////
     motor_command(motor_ids[0], 0, 0, 0.0, 0, 0);
     motor_command(motor_ids[1], 0, 0, 0.0, 0, 0);

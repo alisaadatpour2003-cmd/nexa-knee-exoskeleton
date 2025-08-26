@@ -567,22 +567,17 @@ void ReadCANData(const std::string &interfaceName)
   fsr_flag[1] = 0;
   int flags = 0;
 
-  while (flags < 10)
+  while (flags < 10 && rclcpp::ok())
   { // 8 for sina control_____10 for data gather with fsr
     int nbytes = read(CAN_Socket, &frame, sizeof(struct can_frame));
     if (nbytes < 0)
     {
-      // can0 is briefly taken down while motor_node (re)configures it at startup
-      // (ip link set can0 down/up). Treat a transient down/interrupted interface
-      // as "wait for it to come back up" instead of reporting a false failure --
-      // otherwise this races the launch and prints "Read error: Network is down"
-      // for an interface that is actually fine.
-      if (errno == ENETDOWN || errno == ENODEV || errno == EINTR || errno == EAGAIN)
-      {
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        continue;
-      }
-      perror("Read error");
+      // read() returned without a frame: SO_RCVTIMEO expired, the call was
+      // interrupted, or the interface is momentarily down. Stop collecting and
+      // hand control back to the ROS executor (next timer cycle / Ctrl-C
+      // shutdown) instead of blocking here. The rclcpp::ok() loop guard also
+      // breaks us out when only some sensors are still streaming during
+      // shutdown (e.g. motor feedback has stopped but the IMUs keep sending).
       break;
     }
     else
@@ -857,8 +852,18 @@ int main(int argc, char *argv[])
     perror("Bind error");
     close(CAN_Socket);
   }
+  // 100 ms read timeout + early rclcpp::init so the node stays responsive to
+  // Ctrl-C: rclcpp masks SIGINT in this worker thread, so a blocking read() (or a
+  // read loop that never collects all flags once motor feedback stops) would
+  // otherwise never let the executor process shutdown.
+  struct timeval rcv_timeout;
+  rcv_timeout.tv_sec = 0;
+  rcv_timeout.tv_usec = 100000;
+  setsockopt(CAN_Socket, SOL_SOCKET, SO_RCVTIMEO, &rcv_timeout, sizeof(rcv_timeout));
+  rclcpp::init(argc, argv);
+
   // bias calculation and remove it
-  for (int i = 1; i <= 1500; ++i)
+  for (int i = 1; i <= 1500 && rclcpp::ok(); ++i)
   {
     ReadCANData(canInterface);
     std::cout << elapsed_time << endl;
@@ -924,7 +929,10 @@ int main(int argc, char *argv[])
 
   start_time = getCurrentTimeNanoseconds();
   std::cout << "Sensors Bias Value Removed from Measurements Compeletely." << endl;
-  std::this_thread::sleep_for(std::chrono::milliseconds(3500)); // Sleep set 3 second
+  // Interruptible 3.5 s settle: checked in 100 ms slices so Ctrl-C during
+  // startup doesn't have to wait out the whole sleep before shutting down.
+  for (int t = 0; t < 35 && rclcpp::ok(); ++t)
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
 
   // auto currentTime = std::chrono::system_clock::now();
   // auto durationSinceEpoch = currentTime.time_since_epoch();
@@ -933,8 +941,8 @@ int main(int argc, char *argv[])
   /////////////////////////////////////////////////////////////////////////
   // std::thread i2cThread(Readi2cData);
   /////////////////////////////////////////////////////
-  rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<MinimalPublisher>());
+  if (rclcpp::ok())
+    rclcpp::spin(std::make_shared<MinimalPublisher>());
   /////////////////////////////////////////////////////
   // i2cThread.join();
   // Wait for the CAN threads to finish (optional)
