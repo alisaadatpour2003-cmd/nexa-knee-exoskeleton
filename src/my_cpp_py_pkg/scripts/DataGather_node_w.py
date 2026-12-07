@@ -23,9 +23,9 @@ class MinimalSubscriber(Node):
         # Create message filters subscribers
         print('data gather started')
         # self.subscription = self.create_subscription(PatientNumber, 'PatientNumber', self.web_data, 1)
-        self.subscription = self.create_subscription(CANrespond, 'CANdata', self.can, 1)
-        self.subscription = self.create_subscription(LMRdata, 'LMR_node', self.lmr, 1)
-        self.subscription = self.create_subscription(Mcmd, 'Torque', self.control, 1)
+        self.sub_can = self.create_subscription(CANrespond, 'CANdata', self.can, 1)
+        self.sub_lmr = self.create_subscription(LMRdata, 'LMR_node', self.lmr, 1)
+        self.sub_trq = self.create_subscription(Mcmd, 'Torque', self.control, 1)
         self.publisher_2 = self.create_publisher(String, 'str', 1)
 
 
@@ -131,7 +131,7 @@ class MinimalSubscriber(Node):
             self.time_now = web_data_msg.time
 
     def log_callback(self):
-        if self.can_flag == True and self.control_flag == True and self.lmr_flag == True:
+        if self.can_flag:
         # Get current time
             logged_time = (time.time())
             # Append received data and callback time to the list
@@ -236,13 +236,31 @@ class MinimalSubscriber(Node):
 
 
 def main(args=None):
-    file_name = input("enter the file name please : ")
-    file_name = os.path.join(os.path.expanduser("~"), file_name + '.csv')
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] and not sys.argv[1].startswith('--'):
+        fname = sys.argv[1]
+    else:
+        try:
+            fname = input("enter the file name please : ")
+        except Exception:
+            fname = "test_run"
+    if not fname.endswith('.csv'):
+        file_name = os.path.join(os.path.expanduser("~"), fname + '.csv')
+    else:
+        file_name = os.path.join(os.path.expanduser("~"), fname)
+
+    duration = float(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].replace('.', '', 1).isdigit() else 0.0
+
     rclpy.init(args=args)
     minimal_subscriber = MinimalSubscriber()
+    start_rec_time = time.time()
 
     try:
-        rclpy.spin(minimal_subscriber)
+        if duration > 0:
+            while rclpy.ok() and (time.time() - start_rec_time < duration):
+                rclpy.spin_once(minimal_subscriber, timeout_sec=0.1)
+        else:
+            rclpy.spin(minimal_subscriber)
     except KeyboardInterrupt:
         print("KeyboardInterrupt: App stopping...")
     finally:
@@ -250,12 +268,11 @@ def main(args=None):
         data_df = pd.DataFrame(minimal_subscriber.data_list)
 
         # Save DataFrame to CSV file
-        data_df.to_csv(file_name, index=False)  # Adjust file name as needed
-        print('Data saved to ',file_name , ".csv")
+        data_df.to_csv(file_name, index=False)
+        print('Data saved to ', file_name)
 
         minimal_subscriber.destroy_node()
         rclpy.shutdown()
 
 if __name__ == '__main__':
-
     main()

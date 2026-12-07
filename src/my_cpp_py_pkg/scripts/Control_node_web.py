@@ -57,7 +57,7 @@ class MinimalPublisher(Node):
         self.subscription_2 = self.create_subscription(LMRdata, 'LMR_node', self.LMRlistener_callback, 1)
         self.publisher_ = self.create_publisher(Mcmd, 'Torque', 1)
 
-        self.timer_1 = self.create_timer(0.002, self.Torq_pub_callback)
+        self.timer_1 = self.create_timer((1/50), self.Torq_pub_callback)
         # self.timer_2 = self.create_timer(1, self.print_frequency)
         # self.timer_torq_freq = self.create_timer(1, self.print_frequency_toruqe)
         self.torque_call_back_frequency_counter = 0
@@ -411,8 +411,8 @@ class MinimalPublisher(Node):
             self.torqueRight = 0.0
             self.torqueLeft =  0.0
 
-        msg.torque1 = float(self.torqueRight)
-        msg.torque2 = float(self.torqueLeft)
+        msg.torque1 = 0.0  # HARD-LOCKED ZERO TORQUE SAFETY
+        msg.torque2 = 0.0  # HARD-LOCKED ZERO TORQUE SAFETY
         msg.control_lmr_can = float(self.control_lmr_can)
         msg.can_control = float(self.can_control)
 

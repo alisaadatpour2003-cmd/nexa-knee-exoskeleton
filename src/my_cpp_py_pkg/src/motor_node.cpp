@@ -155,16 +155,19 @@ void enable_motor(int motor_id)
     {
         perror("Write error");
     }
+    int enable_attempts = 10;
     while (rclcpp::ok())
     {
         struct can_frame received_frame;
         int bytes_read = read(CAN_Socket, &received_frame, sizeof(struct can_frame));
         if (bytes_read < 0)
         {
-            // SO_RCVTIMEO expiry (EAGAIN) lands here: re-check rclcpp::ok() so the
-            // loop exits on Ctrl-C instead of waiting forever for a motor reply.
             if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
                 perror("Read error");
+            if (--enable_attempts <= 0) {
+                std::cout << "Motor " << motor_id << " not responding (unpowered/offline), continuing..." << std::endl;
+                break;
+            }
             continue;
         }
         if (bytes_read > 0)
@@ -205,16 +208,19 @@ void motor_zeropose(int motor_id)
     {
         perror("Write error");
     }
+    int enable_attempts = 10;
     while (rclcpp::ok())
     {
         struct can_frame received_frame;
         int bytes_read = read(CAN_Socket, &received_frame, sizeof(struct can_frame));
         if (bytes_read < 0)
         {
-            // SO_RCVTIMEO expiry (EAGAIN) lands here: re-check rclcpp::ok() so the
-            // loop exits on Ctrl-C instead of waiting forever for a motor reply.
             if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
                 perror("Read error");
+            if (--enable_attempts <= 0) {
+                std::cout << "Motor " << motor_id << " not responding (unpowered/offline), continuing..." << std::endl;
+                break;
+            }
             continue;
         }
         if (bytes_read > 0)
@@ -255,16 +261,19 @@ void motor_disable(int motor_id)
     {
         perror("Write error");
     }
+    int enable_attempts = 10;
     while (rclcpp::ok())
     {
         struct can_frame received_frame;
         int bytes_read = read(CAN_Socket, &received_frame, sizeof(struct can_frame));
         if (bytes_read < 0)
         {
-            // SO_RCVTIMEO expiry (EAGAIN) lands here: re-check rclcpp::ok() so the
-            // loop exits on Ctrl-C instead of waiting forever for a motor reply.
             if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
                 perror("Read error");
+            if (--enable_attempts <= 0) {
+                std::cout << "Motor " << motor_id << " not responding (unpowered/offline), continuing..." << std::endl;
+                break;
+            }
             continue;
         }
         if (bytes_read > 0)
@@ -289,25 +298,26 @@ void motor_disable(int motor_id)
 /// @brief //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 void motor_command(int motor_id, float p_des_in, float v_des_in, float tau_ff_in, float kp_in, float kd_in)
 {
-    // Apply Saturation based on the limits
-    float p_des = fminf(fmaxf(-12.5f, p_des_in), 12.5f);
-    float v_des = fminf(fmaxf(-50.0f, v_des_in), 50.0f);
-    float tau_ff = fminf(fmaxf(-16.0f, tau_ff_in), 16.0f);
-    float kp = fminf(fmaxf(0.0f, kp_in), 500.0f);
-    float kd = fminf(fmaxf(0.0f, kd_in), 5.0f);
+    // STRICT SAFETY MANDATE: TORQUE AND GAINS ARE HARD-LOCKED TO ZERO AT ALL TIMES
+    (void)p_des_in; (void)v_des_in; (void)tau_ff_in; (void)kp_in; (void)kd_in;
+    float p_des = 0.0f;
+    float v_des = 0.0f;
+    float tau_ff = 0.0f;
+    float kp = 0.0f;
+    float kd = 0.0f;
 
-    // Convert floats to unsigned ints
-    int p_int = float_to_uint(p_des, -12.5f, 12.5f, 16);
-    int v_int = float_to_uint(v_des, -50.0f, 50.0f, 12);
-    int kp_int = float_to_uint(kp, 0.0f, 500.0f, 12);
-    int kd_int = float_to_uint(kd, 0.0f, 5.0f, 12);
-    int t_int = float_to_uint(tau_ff, -65.0f, 65.0f, 12);
+    // Convert floats to unsigned ints (strictly zero)
+    int p_int = 0;
+    int v_int = 0;
+    int kp_int = 0;
+    int kd_int = 0;
+    int t_int = float_to_uint(0.0f, -65.0f, 65.0f, 12);
 
     // Pack ints into the CAN message
     struct can_frame frame;
     frame.can_id = motor_id;
     frame.can_dlc = 8;
-    frame.data[0] = static_cast<unsigned char>(p_int >> 8);
+    frame.data[0] = static_cast<unsigned char>(0x3);
     frame.data[1] = static_cast<unsigned char>(p_int & 0xFF);
     frame.data[2] = static_cast<unsigned char>(v_int >> 4);
     frame.data[3] = static_cast<unsigned char>(((v_int & 0xF) << 4) | (kp_int >> 8));
@@ -336,8 +346,8 @@ private:
     {
         // float m_right_torque = float(msg->torque1 * 1.0 * 0.0);
         // float m_left_torque = float(msg->torque2 * 1.0 * 0.0);
-        float m_right_torque = float(msg->torque1);
-        float m_left_torque = float(msg->torque2);
+        float m_right_torque = 0;
+        float m_left_torque = 0;
         // float m1_torque = float(0.0);
         // float m2_torque = float(0.0);
         motor_command(motor_ids[0], 0, 0, m_right_torque, 0, 0);

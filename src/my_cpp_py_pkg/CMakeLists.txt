@@ -57,6 +57,11 @@ install(PROGRAMS
   scripts/DataGather_node_w.py
   DESTINATION lib/${PROJECT_NAME}
 )
+install(PROGRAMS
+  scripts/DataGather_node_w_minimal.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 
 install(PROGRAMS
   scripts/LMR_node.py

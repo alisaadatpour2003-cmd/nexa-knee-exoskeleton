@@ -22,3 +22,31 @@ __pycache__/
 src/my_cpp_py_pkg/records/
 *.db
 *.csv
+
+# Local test and deployment data
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.csv
+.env
+.env.*
+records/
+__pycache__/
+*.pyc
+
+# Simulink and MCU outputs
+slprj/
+*_sldrt_win64/
+*.slxc
+*.rxw64
+*.asv
+*.autosave
+*.elf
+*.hex
+*.bin
+*.obj
+*.o
+*.map
+*.d
+*.uvguix.*
