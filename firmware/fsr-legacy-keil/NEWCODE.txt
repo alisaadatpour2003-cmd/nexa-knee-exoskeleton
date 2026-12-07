@@ -1,0 +1,68 @@
+OLD:
+
+void Loop(void)
+{
+	DATA[0] = (ADC_DATA[0]-300)/0.175;
+	DATA[1] = (ADC_DATA[1]-300)/0.175;
+	DATA[2] = (ADC_DATA[2]-300)/0.175;
+	DATA[3] = (ADC_DATA[3]-300)/0.175;
+	DATA[4] = (ADC_DATA[4]-300)/0.175;
+	DATA[5] = (ADC_DATA[5]-300)/0.175;
+
+}
+
+
+NEW:
+
+OLDBOARD_left
+void Loop(void)
+{
+	DATA[0] = (ADC_DATA[0]-300)/0.175;
+	DATA[1] = (ADC_DATA[1]-300)/0.175;
+	DATA[2] = (ADC_DATA[2]-300)/0.175;
+	DATA[3] = (ADC_DATA[3]-300)/0.175;
+	DATA[4] = (ADC_DATA[4]-300)/0.175;
+	DATA[5] = (ADC_DATA[5]-300)/0.175;
+
+        M3= (DATA[0]+2050)/1.85 ;
+        M5= (DATA[1]+1050)/1.65 ;
+        H = (DATA[2]+50)/1.05 ;
+        MF= (DATA[3]+1550)/1.15 ;
+        M1= (DATA[4]+250) ;
+        BT= (DATA[5]+205)/1.85 ;
+
+
+x=[0 34 32.65 15 -13 -7.5];
+y=[0 81 127.75 168.5 163 210];
+force=[H MF M5 M3 M5 BT];
+copx=sum(x.*f)/sum(force);
+copy=sum(y.*f)/sum(force);
+
+}
+
+
+NEWBOARD_right
+void Loop(void)
+{
+	DATA[0] = (ADC_DATA[0]-300)/0.175;
+	DATA[1] = (ADC_DATA[1]-300)/0.175;
+	DATA[2] = (ADC_DATA[2]-300)/0.175;
+	DATA[3] = (ADC_DATA[3]-300)/0.175;
+	DATA[4] = (ADC_DATA[4]-300)/0.175;
+	DATA[5] = (ADC_DATA[5]-300)/0.175;
+
+        M3= (DATA[0]+3650)/1.55 ;
+        M5= (DATA[1]+4850)/3.25 ;
+        H = (DATA[2]+3650)/1.55 ;
+        MF= (DATA[3]+3650)/1.55 ;
+        M1= (DATA[4]+3650)/1.55 ;
+        BT= (DATA[5]+3650)/1.55 ;
+
+
+x=[0 34 32.65 15 -13 -7.5];
+y=[0 81 127.75 168.5 163 210];
+force=[H MF M5 M3 M5 BT];
+copx=sum(x.*f)/sum(force);
+copy=sum(y.*f)/sum(force);
+
+}
