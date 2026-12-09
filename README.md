@@ -24,6 +24,15 @@ WebSocket server defaults to loopback and uses NEXA_RECORD_DIR for locally
 created records. Start it from the sourced ROS workspace so it can resolve
 the ROS executables.
 
+## Development milestones
+
+| Period | Work |
+| --- | --- |
+| February 2025 | Contributed IMU integration documentation shared across the NEXA and HEXA projects. |
+| 26 August 2025 | Preserved seven original ROS 2 changes covering SocketCAN startup, mixed-firmware motor feedback, interface lifecycle and graceful node shutdown. These commits are ancestors of the current branch. |
+| August 2026 | Coordinated synchronized CAN polling across encoders, IMUs and pressure sensors, tested the right encoder, and traced a throughput bottleneck to the SPI clock. |
+| September 2026 | Delivered a Simulink CAN decoder for plotting sensor feedback. The team moved to eight pressure sensors per insole, with ROS decoding and calibration tracked as follow-up work. |
+
 ## Simulink and firmware
 
 [The 5 ms Simulink bench model](simulink/NEXA.slx) requires R2025b,
